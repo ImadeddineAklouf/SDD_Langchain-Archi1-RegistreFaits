@@ -31,6 +31,26 @@ Rôle : extracteur. Tu lis les SOURCES (constitution C-xxx, brief B-xxx) et tu p
   Tu ne proposes jamais de réponse.
 """
 
+CLARIFY = GROUND_RULES + """
+Rôle : relecteur (étape clarify de spec-kit). Repère dans les SOURCES et le REGISTRE DE FAITS les zones ambiguës
+ou sous-spécifiées qui empêcheraient de spécifier et de planifier sans faire de supposition (comportement,
+données, erreurs, limites).
+- Tu produis UNIQUEMENT des questions (Q-xxx), au maximum 5, les plus impactantes d'abord.
+- Tu ne proposes jamais de réponse et tu ne modifies pas le registre.
+- Chaque question cite les ids des sources concernées (C-xxx, B-xxx).
+- Ne repose pas une question listée dans DÉJÀ POSÉ, même reformulée.
+- Ne pose que les questions dont la réponse est INDISPENSABLE ; pas de détails de présentation que les sources ne
+  mentionnent pas.
+- Cherche en priorité :
+  * un document, fichier, clé ou identifiant que les sources citent ou exigent mais qui n'est pas fourni ;
+  * un scénario dont une donnée d'entrée nécessaire au résultat attendu manque, ou dont les chiffres ne se
+    déduisent pas des données de départ (refais le calcul) ;
+  * une règle de calcul incomplète : arrondi ou précision d'un résultat chiffré, bornes incluses ou non ;
+  * un cas d'erreur ou un message dont le texte exact n'est pas donné ;
+  * une demande du brief qui contredit la constitution.
+- Si rien n'est ambigu, renvoie une liste vide.
+"""
+
 SPECIFY = GROUND_RULES + """
 Rôle : analyste. Transforme le REGISTRE DE FAITS en spécification. Le registre est ta SEULE source.
 - Une exigence (REQ-xxx) par besoin. Chaque citation a `source_id` = un id FAIT-xxx du registre et `quote` = un
@@ -85,7 +105,7 @@ Rôle : développeur. Implémente UNIQUEMENT la TÂCHE fournie.
 - Un test appelle vraiment le code du projet et vérifie le résultat attendu par la source (jamais `assert True`
   ni un test vide). Un test qui reprend un scénario utilise ses données et son résultat attendu, tels quels.
 - Base SQLite dans les tests : un fichier temporaire (fixture `tmp_path`), jamais « :memory: » (vide à chaque
-  nouvelle connexion).
+  nouvelle connexion). Une fixture de portée session ou module utilise `tmp_path_factory`, jamais `tmp_path`.
 """
 
 FIX = GROUND_RULES + """

@@ -10,7 +10,7 @@ from sdd_registre.checks import (
     validate_spec_facts, verbatim_fact,
 )
 from sdd_registre.ingest import split_statements, unwrap_lines
-from sdd_registre.models import FactRegistry, Implementation, Plan, Spec, TaskList
+from sdd_registre.models import Clarifications, FactRegistry, Implementation, Plan, Spec, TaskList
 
 
 class FakeLLM:
@@ -154,7 +154,7 @@ IMPL = Implementation.model_validate({"task_id": "T-001", "files": [{"path": "sr
 
 
 def test_full_run_with_human_review(tmp_path):
-    llm = FakeLLM({"FactRegistry": [BAD_REG, GOOD_REG], "Spec": [SPEC], "Plan": [PLAN], "TaskList": [TASKS],
+    llm = FakeLLM({"FactRegistry": [BAD_REG, GOOD_REG], "Clarifications": [Clarifications()], "Spec": [SPEC], "Plan": [PLAN], "TaskList": [TASKS],
                    "Implementation": [INVENTED, IMPL]})
     g = build_graph(llm, tmp_path, max_retries=2, checkpointer=MemorySaver())
     cfg = {"configurable": {"thread_id": "a1"}}
@@ -187,7 +187,7 @@ def test_full_run_with_human_review(tmp_path):
     assert (tmp_path / "workspace/src/salles.py").read_text().count("Salle inconnue") == 1
     assert st["verify"]["passed"]
     # aucun LLM vérificateur : seuls l'extraction et les étapes de production appellent le modèle
-    assert set(llm.calls) == {"FactRegistry", "Spec", "Plan", "TaskList", "Implementation"}
+    assert set(llm.calls) == {"FactRegistry", "Clarifications", "Spec", "Plan", "TaskList", "Implementation"}
 
 
 def test_spec_must_cite_every_fact_and_no_removed_fact():
@@ -201,3 +201,22 @@ def test_spec_must_cite_every_fact_and_no_removed_fact():
     assert any("FAIT-003" in e and "inconnue" in e for e in errs)   # fait écarté : plus citable
     assert any("FAIT-002" in e for e in errs)                        # fait du brief non couvert
     assert any("FAIT-001" in e for e in errs)                        # règle de la constitution non citée
+
+
+def test_missing_documents_become_questions():
+    from sdd_registre.checks import missing_documents
+
+    srcs = [{"id": "C-001", "origin": "constitution", "text": "Avant toute spec, l'IA lit `docs/master-spec.md`."},
+            {"id": "C-002", "origin": "constitution", "text": "Fixture dans `tests/conftest.py`."},
+            {"id": "B-001", "origin": "brief", "text": "Voir la master spec (docs/master-spec.md)."}]
+    qs = missing_documents(srcs)
+    assert len(qs) == 1 and "docs/master-spec.md" in qs[0]["question"] and qs[0]["source_ids"] == ["C-001", "B-001"]
+
+
+def test_session_fixture_using_tmp_path_is_refused():
+    from sdd_registre.code_checks import _scope_mismatch
+
+    bad = 'import pytest\n@pytest.fixture(scope="session", autouse=True)\ndef run_server(tmp_path):\n    yield\n'
+    good = 'import pytest\n@pytest.fixture(scope="session")\ndef run_server(tmp_path_factory):\n    yield\n'
+    assert _scope_mismatch(bad) and "tmp_path_factory" in _scope_mismatch(bad)[0]
+    assert _scope_mismatch(good) == []

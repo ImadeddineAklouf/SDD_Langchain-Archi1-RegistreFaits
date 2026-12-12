@@ -13,7 +13,8 @@ DECISION = {"action": "answer", "remove_facts": ["FAIT-005"],
 
 
 def scripted_llm():
-    return FakeLLM({"FactRegistry": [GOOD_REG], "Spec": [SPEC], "Plan": [PLAN], "TaskList": [TASKS],
+    from sdd_registre.models import Clarifications
+    return FakeLLM({"FactRegistry": [GOOD_REG], "Clarifications": [Clarifications()], "Spec": [SPEC], "Plan": [PLAN], "TaskList": [TASKS],
                     "Implementation": [IMPL]})
 
 
@@ -29,8 +30,8 @@ def test_runner_reports_nodes_and_pauses(tmp_path):
     seen = []
     pending = advance(g, {"brief": BRIEF, "constitution": CONSTITUTION}, cfg,
                       lambda n, u: seen.append((n, summarize(n, u))))
-    assert [n for n, _ in seen] == ["sources", "extract_facts", "check_verbatim", "detect_conflicts"]
-    assert seen[3][1].startswith("1 conflit(s), 1 question(s)")
+    assert [n for n, _ in seen] == ["sources", "extract_facts", "check_verbatim", "clarify", "detect_conflicts"]
+    assert seen[4][1].startswith("1 conflit(s), 1 question(s)")
     stages = [pending["stage"]]
     pending = resume(g, cfg, DECISION, lambda n, u: seen.append((n, summarize(n, u))))
     while pending:  # mode supervisé : une pause par étape

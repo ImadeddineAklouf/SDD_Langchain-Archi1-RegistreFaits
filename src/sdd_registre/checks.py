@@ -110,6 +110,29 @@ def fact_sources(facts: list[dict]) -> list[SourceStatement]:
 
 
 # --------------------------------------------------------------------------- #
+# Documents cités mais non fournis (déterministe)
+# --------------------------------------------------------------------------- #
+_DOC = re.compile(r"(?<![\w/.-])((?:[\w-]+/)*[\w-]+\.(?:md|pdf|docx?|txt|rst|odt|xlsx?|csv))(?![\w])", re.I)
+
+
+def missing_documents(sources: list[dict]) -> list[dict]:
+    """Documents (x.md, x.pdf, x.docx…) que les sources citent : ils ne sont pas fournis au pipeline, qui ne lit
+    que le brief et la constitution. Une question par document : sans lui, l'IA devrait deviner son contenu."""
+    found: dict[str, list[str]] = {}
+    for s in sources:
+        if s["origin"] not in ("brief", "constitution"):
+            continue
+        for m in _DOC.finditer(s["text"]):
+            path = m.group(1)
+            if path.split("/")[0] in ("tests", "src") or path.lower().startswith(("requirements", "readme")):
+                continue  # fichiers à produire, pas à lire
+            found.setdefault(path, []).append(s["id"])
+    return [{"question": f"Le document « {path} » est cité par les sources mais n'est pas fourni : que faut-il "
+                         "faire sans lui (s'en passer, ou fournir son contenu) ?", "source_ids": ids}
+            for path, ids in found.items()]
+
+
+# --------------------------------------------------------------------------- #
 # Détection de conflits brief ↔ constitution (déterministe)
 # --------------------------------------------------------------------------- #
 # Concepts fréquemment interdits par une constitution, avec leurs formulations usuelles (liste fermée, comme

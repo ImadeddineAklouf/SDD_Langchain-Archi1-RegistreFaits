@@ -1,6 +1,6 @@
 """Graphe SDD : chaîne linéaire à registre de faits (architecture 1, LangGraph standard, un seul StateGraph).
 
-    sources ⚙ ─► extract_facts 🤖 ─► check_verbatim ⚙ ─► detect_conflicts ⚙ ─(conflit, question ?)─► gate ⏸ 👤
+    sources ⚙ ─► extract_facts 🤖 ─► check_verbatim ⚙ ─► clarify 🤖 ─► detect_conflicts ⚙ ─(conflit, question ?)─► gate ⏸ 👤
                                                                   │ (registre propre : figé)
                                                                   ▼
     specify 🤖 ─► plan 🤖 ─► tasks 🤖 ─► analyze ⚙ ─► implement 🤖 ─► apply_impl ⚙ ─► … ─► verify ⚙ ⇄ fix 🤖
@@ -32,11 +32,11 @@ from .code_checks import check_decision, check_verify, consolidate_alerts, make_
 from .common import _add_human_input, _dump, _fmt_files, _now, _read_workspace, run_tests, same_question
 from .ingest import split_statements
 from .llm import generate
-from .models import FactRegistry, GateDecision, Implementation, Plan, SourceStatement, Spec, TaskList
+from .models import Clarifications, FactRegistry, GateDecision, Implementation, Plan, SourceStatement, Spec, TaskList
 from .validators import _norm, analyze, fixable_files, topological_order, validate_fix
 from .checks import (
     ACTIVE, REMOVED, active, allowed_messages, check_verbatim, detect_conflicts, fact_sources, fact_text, impl_errors,
-    keep_verified, next_fact_number, repair_spec_facts, uncovered_sources, validate_plan_facts, validate_spec_facts,
+    keep_verified, missing_documents, next_fact_number, repair_spec_facts, uncovered_sources, validate_plan_facts, validate_spec_facts,
     validate_tasks_facts, verbatim_fact,
 )
 __all__ = ["build_graph", "SUPERVISED"]
@@ -213,6 +213,25 @@ def build_graph(
                                 "action": "check_verbatim et couverture inverse", "alerts": [], "answers": {},
                                 "feedback": "", "refused": None, "justification": " ; ".join(notes)}]
         return update
+
+    # ---------------- 3b. clarify (1 appel LLM : questions seulement) + documents non fournis (code) ----------------
+    def clarify(state: RegistryState):
+        """Étape clarify de spec-kit, une seule fois avant la relecture : le modèle ne fait que poser des questions
+        (jamais de réponse) ; le code y ajoute une question par document cité mais non fourni."""
+        known = {s["id"] for s in state["sources"]} | {f["id"] for f in state["facts"]}
+        asked = list(state.get("questions") or [])
+        payload = (f"SOURCES :\n{_fmt_sources(state['sources'])}\n\nREGISTRE DE FAITS :\n{fmt_registry(state['facts'])}"
+                   + ("\n\nDÉJÀ POSÉ : " + " | ".join(q["question"] for q in asked) if asked else ""))
+        c, _errs = gen(llm, Clarifications, prompts.CLARIFY, payload,
+                       lambda x: [f"{q.id} : source inconnue '{sid}'." for q in x.questions for sid in q.source_ids
+                                  if sid not in known], max_retries)
+        new = [{"question": q.question, "source_ids": [x for x in q.source_ids if x in known]} for q in c.questions]
+        merged = list(asked)
+        for q in missing_documents(state["sources"]) + new:
+            if not any(same_question(q["question"], m["question"]) for m in merged):
+                merged.append(q)
+        merged = [{**q, "id": f"Q-{i:03d}"} for i, q in enumerate(merged, 1)]
+        return {"questions": unanswered(state, merged)}
 
     # ---------------- 4. detect_conflicts (déterministe) + bilan du registre ----------------
     def detect_conflicts_node(state: RegistryState):
@@ -512,6 +531,7 @@ def build_graph(
     g.add_node("sources", sources)
     g.add_node("extract_facts", extract_facts)
     g.add_node("check_verbatim", check_verbatim_node)
+    g.add_node("clarify", clarify)
     g.add_node("detect_conflicts", detect_conflicts_node)
     g.add_node("specify", specify)
     g.add_node("plan", plan)
@@ -526,7 +546,8 @@ def build_graph(
     g.add_edge(START, "sources")
     g.add_edge("sources", "extract_facts")
     g.add_edge("extract_facts", "check_verbatim")
-    g.add_edge("check_verbatim", "detect_conflicts")
+    g.add_edge("check_verbatim", "clarify")
+    g.add_edge("clarify", "detect_conflicts")
     for node, nxt in (("detect_conflicts", "specify"), ("specify", "plan"), ("plan", "tasks"),
                       ("analyze", "implement"), ("implement", "apply_impl")):
         g.add_conditional_edges(node, route_checked, ["gate", nxt])

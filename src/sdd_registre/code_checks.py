@@ -165,6 +165,32 @@ def _fake_tests(code: str) -> list[str]:
     return fake
 
 
+_FUNCTION_FIXTURES = {"tmp_path", "monkeypatch", "capsys", "capfd", "caplog", "tmpdir", "page", "context"}
+
+
+def _scope_mismatch(code: str) -> list[str]:
+    """Fixtures de portée session/module qui demandent une fixture de portée fonction (tmp_path…) : pytest les
+    refuse (ScopeMismatch) et TOUS les tests qui en dépendent tombent, sans que le code soit en cause."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return []
+    out = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for dec in node.decorator_list:
+            if isinstance(dec, ast.Call) and "fixture" in ast.unparse(dec.func):
+                scope = next((k.value.value for k in dec.keywords if k.arg == "scope"
+                              and isinstance(k.value, ast.Constant)), "function")
+                bad = sorted({a.arg for a in node.args.args} & _FUNCTION_FIXTURES)
+                if scope in ("session", "module", "package", "class") and bad:
+                    out.append(f"la fixture {node.name} (scope=\"{scope}\") utilise {', '.join(bad)}, de portée "
+                               "fonction : pytest la refuse (ScopeMismatch). Utiliser tmp_path_factory, ou la portée "
+                               "fonction.")
+    return out
+
+
 def check_impl(a: dict, require_tests: bool = False) -> list[dict]:
     tl = TaskList.model_validate(a["tasks"])
     impl = Implementation.model_validate(a["impl"])
@@ -180,6 +206,9 @@ def check_impl(a: dict, require_tests: bool = False) -> list[dict]:
         if not fc.path.endswith(".py"):
             continue
         if is_test_file(fc.path):
+            for msg in _scope_mismatch(fc.content):
+                alerts.append(make_alert("FIXTURE_INVALIDE", "blocking", "impl", f"{fc.path} : {msg}", [tid],
+                                         "implement", key=f"{fc.path}|{msg}"))
             for name in _fake_tests(fc.content):
                 alerts.append(make_alert(
                     "TEST_FACTICE", "blocking", "impl",

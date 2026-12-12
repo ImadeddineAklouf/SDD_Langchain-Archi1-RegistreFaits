@@ -26,6 +26,7 @@ NODE_TO_STEP = {
     "sources": "sources",
     "extract_facts": "facts",
     "check_verbatim": "facts",
+    "clarify": "facts",
     "detect_conflicts": "facts",
     "specify": "specify",
     "plan": "plan",
@@ -65,6 +66,8 @@ def summarize(node: str, update: dict[str, Any] | None) -> str:
         f = u.get("facts", [])
         return (f"{len(f)} fait(s) gardé(s), {len(u.get('facts_refused', []))} refusé(s), "
                 f"{sum(1 for x in f if x.get('by') == 'couverture inverse')} repris mot pour mot")
+    if node == "clarify":
+        return f"{len(u.get('questions', []))} question(s) à poser (clarify + documents non fournis)"
     if node == "detect_conflicts":
         return (f"{len(u.get('conflicts', []))} conflit(s), {len(u.get('questions', []))} question(s)"
                 + (" : registre figé" if u.get("frozen") else " : relecture humaine"))

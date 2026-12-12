@@ -50,6 +50,11 @@ class OpenQuestion(Strict):
     source_ids: list[str] = Field(default_factory=list, description="Sources ambiguës concernées")
 
 
+class Clarifications(Strict):
+    """Sortie de l'étape clarify : uniquement des questions, jamais de réponses."""
+    questions: list[OpenQuestion] = Field(default_factory=list, max_length=5)
+
+
 class Spec(Strict):
     requirements: list[Requirement]
     open_questions: list[OpenQuestion] = Field(default_factory=list)
