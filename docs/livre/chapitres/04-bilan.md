@@ -88,13 +88,14 @@ une relecture humaine, puis une chaîne linéaire à portes programmatiques.</fi
 | Correction | Correcteur LLM, revérifié | reprises avec la liste des erreurs, réparation déterministe |
 | Messages affichés par le code | non contrôlés | **contrôlés** (registre) |
 | Composants LangGraph | 2 graphes (sous-graphe Gardien), `interrupt` | 1 `StateGraph`, `interrupt` |
-| Appels LLM / run | **mesuré** : 25 à 31 (moyenne ≈ 28) | **estimé** : 6 à 10 (+ reprises) |
-| Tokens / run | **mesuré** : 95 000 à 121 000 | **estimé** : 35 000 à 60 000 |
+| Appels LLM / run | **mesuré** : 25 à 31 (moyenne ≈ 28) ; cas 1 : 25 | estimé : 6 à 10 ; **mesuré**, cas 1 : 13 |
+| Tokens / run | **mesuré** : 95 000 à 121 000 ; cas 1 : 120 571 | estimé : 35 000 à 60 000 ; **mesuré**, cas 1 : 93 613 |
 | Risque principal | juge LLM faillible, coût | **omission** à l'extraction, cécité au sens |
 
 Les chiffres de l'archi 0 viennent de l'Excel des coûts (un run par cas, modèle `gemini-3.5-flash-lite`). Ceux
-de l'archi 1 sont les **estimations** du rapport de recherche ; ils seront remplacés par les mesures du
-chapitre 13.
+de l'archi 1 sont les **estimations** du rapport de recherche, et la première mesure (cas 1, chapitre 13) :
+13 appels, un peu au-dessus de l'estimation (6 à 10) mais moitié moins que l'archi 0, et près de deux fois plus
+de tokens qu'estimé, car le registre du cas 1 compte 71 faits et chaque étape le reçoit en entier.
 
 ## 12.3 Ce qui devrait changer, et pourquoi
 
