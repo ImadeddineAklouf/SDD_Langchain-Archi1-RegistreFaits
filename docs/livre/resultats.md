@@ -52,9 +52,59 @@ Le coût si payant est un peu plus élevé que celui de l'archi 0 malgré moins 
 entrée/sortie, raisonnement) est à lire dans les feuilles `archi-1 appels` et `archi-0 appels` ; elle n'a pas été
 analysée dans ce livre.
 
-## 13.3 Cas 2 et 3
+## 13.3 Deuxième run compté : cas 2, session `23690716`
 
-**À compléter** : pas encore joués au moment où ce livre est fabriqué. Les chiffres iront dans les feuilles
-`archi-1 runs`, `archi-1 étapes` et `archi-1 appels` de l'Excel des coûts, et la comparaison dans sa feuille
-`Comparaison`. Pour mettre à jour le livre : compléter `docs/livre/resultats.md`, puis
-`python docs/livre/build_pdf.py`.
+Mêmes réglages et même code (`c0d418b`) que pour le cas 1.
+
+| Élément | Archi 1 (cas 2) | Archi 0 (cas 2) |
+|---|:-:|:-:|
+| Appels API | **13** | 27 |
+| Tokens | **70 152** | 95 052 |
+| Coût si payant | **≈ 0,047 $** | 0,056 $ |
+| Faits du registre / refusés / écartés | 36 / 0 / 0 | sans objet |
+| Conflits brief ↔ constitution | 0 | sans objet |
+| Interventions humaines | 2 | 5 |
+| Tests générés | 5 / 5 réussis (après correction humaine) | 4 / 4 réussis |
+| Note qualité de la sortie | **5,5 / 10** | 5,5 / 10 |
+| Note des contrôles (code ; Gardien pour l'archi 0) | **3,5 / 10** | 4,5 / 10 |
+
+**Les deux interventions.**
+
+1. À l'étape `facts`, trois questions qui se recoupent (le mois commencé pour Dina et l'arrondi). La même réponse
+   a été donnée aux trois, comme pour l'archi 0 : « Un mois commencé après le 1er ne compte pas. » Là encore,
+   `same_question` n'a pas fusionné les doublons.
+2. À l'étape `verify`, `fix` a échoué trois fois : le code comptait le mois en cours (17,5 jours au lieu de 15).
+   Un retour humain (source `F-xxx`, devenu un fait) a précisé que, d'après le scénario S1, du 1er juin au 1er
+   décembre 2026 il y a 6 mois complets. Les tests sont ensuite passés.
+
+**Ce qui a marché.** Encore moitié moins d'appels que l'archi 0 (13 contre 27), environ 26 % de tokens et 16 % de
+coût en moins, avec moins d'interventions humaines (2 contre 5) et la même note de qualité.
+
+**Ce qui n'a pas marché.**
+
+- **Une règle métier oubliée** : la période d'acquisition (1er juin au 31 mai) n'est pas appliquée, le plafond
+  porte sur toute l'ancienneté.
+- **Un test qui n'appelle pas le code** : le test du scénario S2 calcule lui-même `30 - 12`. Il contient une
+  vraie assertion, donc le contrôle `TEST_FACTICE` ne le voit pas.
+- **Des pièges non relevés par `clarify`** : la date de calcul des scénarios 2 et 3 et les données incohérentes
+  de Chloé.
+- Les limites ne sont pas testées et les exigences n'ont pas d'identifiants FR.
+
+## 13.4 Bilan provisoire (cas 1 et 2)
+
+| | Archi 1 | Archi 0 |
+|---|:-:|:-:|
+| Appels API (moyenne) | **13** | 26 |
+| Tokens (moyenne) | **≈ 81 900** | ≈ 107 800 |
+| Note qualité (moyenne) | 5,25 / 10 | 5,75 / 10 |
+| Note des contrôles (moyenne) | 3,5 / 10 | 3,75 / 10 |
+
+Sur ces deux cas, l'archi 1 tient sa promesse de coût : deux fois moins d'appels. Elle ne fait pas mieux sur la
+qualité. Ses contrôles en code arrêtent bien les citations inventées (aucun fait refusé n'a été nécessaire : le
+modèle cite juste), mais ils ne voient ni une règle oubliée, ni un test qui recode la règle, ni un message comme
+`detail="OK"`. Ce sont les limites des chapitres 14.1 et 14.6.
+
+## 13.5 Cas 3
+
+**À compléter** : pas encore joué au moment où ce livre est mis à jour. Pour mettre à jour le livre :
+compléter `docs/livre/resultats.md`, puis `python docs/livre/build_pdf.py`.
