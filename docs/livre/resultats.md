@@ -77,7 +77,7 @@ Mêmes réglages et même code (`c0d418b`) que pour le cas 1.
    Un retour humain (source `F-xxx`, devenu un fait) a précisé que, d'après le scénario S1, du 1er juin au 1er
    décembre 2026 il y a 6 mois complets. Les tests sont ensuite passés.
 
-**Ce qui a marché.** Encore moitié moins d'appels que l'archi 0 (13 contre 27), environ 26 % de tokens et 16 % de
+**Ce qui a marché.** Encore moitié moins d'appels que l'archi 0 (13 contre 27), environ 26 % de tokens et 15 % de
 coût en moins, avec moins d'interventions humaines (2 contre 5) et la même note de qualité.
 
 **Ce qui n'a pas marché.**
