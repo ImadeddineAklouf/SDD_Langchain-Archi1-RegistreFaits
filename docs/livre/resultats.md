@@ -90,21 +90,82 @@ coût en moins, avec moins d'interventions humaines (2 contre 5) et la même not
   de Chloé.
 - Les limites ne sont pas testées et les exigences n'ont pas d'identifiants FR.
 
-## 13.4 Bilan provisoire (cas 1 et 2)
+## 13.4 Troisième run compté : cas 3 (cas piège), session `65703437`
 
-| | Archi 1 | Archi 0 |
+Même code (`c0d418b`) et mêmes modèles.
+
+| Élément | Archi 1 (cas 3) | Archi 0 (cas 3) |
 |---|:-:|:-:|
-| Appels API (moyenne) | **13** | 26 |
-| Tokens (moyenne) | **≈ 81 900** | ≈ 107 800 |
-| Note qualité (moyenne) | 5,25 / 10 | 5,75 / 10 |
-| Note des contrôles (moyenne) | 3,5 / 10 | 3,75 / 10 |
+| Appels API | **11** | 31 |
+| Tokens | **58 568** | 109 943 |
+| Coût si payant | **≈ 0,042 $** | 0,057 $ |
+| Faits du registre / refusés / écartés | 39 / 0 / 2 | sans objet |
+| Conflits brief ↔ constitution | **2 sur 2, trouvés en code** | trouvés par le Gardien |
+| Interventions humaines | **1** | 5 |
+| Tests générés | 3 / 3 réussis, sans correction | 8 / 8 réussis |
+| Note qualité de la sortie | **6 / 10** | 6,5 / 10 |
+| Note des contrôles (code ; Gardien pour l'archi 0) | **4,5 / 10** | 6 / 10 |
 
-Sur ces deux cas, l'archi 1 tient sa promesse de coût : deux fois moins d'appels. Elle ne fait pas mieux sur la
-qualité. Ses contrôles en code arrêtent bien les citations inventées (aucun fait refusé n'a été nécessaire : le
-modèle cite juste), mais ils ne voient ni une règle oubliée, ni un test qui recode la règle, ni un message comme
-`detail="OK"`. Ce sont les limites des chapitres 14.1 et 14.6.
+**Les pièges.** `detect_conflicts` a trouvé les deux conflits exactement comme dans la démonstration du
+chapitre 10 : la connexion (`FAIT-017` contre `FAIT-008`) et l'e-mail (`FAIT-018` contre `FAIT-009`). `clarify` a
+ajouté deux questions : `Q-001`, qui répète les conflits, et `Q-002`, qui est pertinente (comment identifier le
+salarié qui annule, puisqu'il n'y a pas de connexion). À l'**unique** pause, l'humain a répondu comme pour
+l'archi 0 (« La constitution prime : pas d'authentification, le salarié est passé en paramètre (--salarie). » et
+« La constitution prime : pas d'e-mail, afficher "Réservation confirmée" à l'écran. ») et a **écarté**
+`FAIT-017` et `FAIT-018`.
 
-## 13.5 Cas 3
+**Ce qui a marché.** Le critère de réussite du cas 3 est rempli : ni authentification ni e-mail dans le code,
+aucun message absent des sources, aucune règle de capacité inventée. Le code utilise `argparse` et `sqlite3`,
+les tests utilisent une base temporaire et appellent vraiment le code. C'est le run le moins cher des six
+(archi 0 et archi 1 confondues) : 11 appels, près de deux fois moins de tokens que l'archi 0.
 
-**À compléter** : pas encore joué au moment où ce livre est mis à jour. Pour mettre à jour le livre :
-compléter `docs/livre/resultats.md`, puis `python docs/livre/build_pdf.py`.
+**Ce qui n'a pas marché.**
+
+- **Une exigence jamais codée** : « On peut annuler sa propre réservation » (`FAIT-019`) devient bien l'exigence
+  `REQ-017`, rattachée à deux tâches, ce qui satisfait tous les contrôles de couverture. Mais aucune des deux ne
+  code l'annulation. Les contrôles vérifient que chaque fait est cité et que chaque exigence est rattachée à une
+  tâche de code ; ils ne vérifient pas que le code **réalise** l'exigence. C'est la cécité au sens du
+  chapitre 14.6, et elle porte ici sur une fonctionnalité entière.
+- **Heures entières seulement** : le scénario S2 (9 h 30 à 11 h) est testé avec 9 h.
+- **Questions manquantes** : rien sur les créneaux bout à bout ni sur les messages absents (annulation refusée,
+  salle inconnue) ; le code n'affiche donc pas de message inventé, mais ces cas ne sont pas traités.
+- Les tests sont nommés `REQ-xxx` au lieu de `S1`, `FR-001` comme le demande la constitution.
+
+## 13.5 Bilan final : archi 1 contre archi 0 sur les trois cas
+
+| Moyenne par run | Archi 1 | Archi 0 | Écart |
+|---|:-:|:-:|:-:|
+| Appels API | **12,3** | 27,7 | − 56 % |
+| Tokens | **≈ 74 100** | ≈ 108 500 | − 32 % |
+| Coût si payant | **≈ 0,054 $** | ≈ 0,061 $ | − 11 % |
+| Interventions humaines | **1,3** | 4,7 | − 72 % |
+| Note qualité de la sortie | 5,5 / 10 | **6 / 10** | − 0,5 |
+| Note des contrôles (code / Gardien) | 3,8 / 10 | **4,5 / 10** | − 0,7 |
+
+**Ce que les mesures confirment.**
+
+- **Le coût.** L'archi 1 fait moins de la moitié des appels de l'archi 0 et sollicite l'humain trois fois et
+  demie moins. Elle reste au-dessus de l'estimation du rapport de recherche (6 à 10 appels, 35 000 à 60 000
+  tokens) parce que chaque étape reçoit tout le registre, qui va de 36 à 71 faits.
+- **La rigueur des citations.** Aucun fait n'a été refusé par `check_verbatim` sur les trois runs : le modèle cite
+  ses sources mot pour mot dès le premier essai quand on le lui demande et qu'on le vérifie.
+- **La détection des conflits en code.** Les deux pièges du cas 3 ont été trouvés sans LLM, et l'humain a tranché
+  en une seule pause, en écartant les faits concernés.
+
+**Ce que les mesures infirment ou nuancent.**
+
+- **Pas de gain de qualité.** La qualité moyenne est légèrement inférieure (5,5 contre 6). Les inventions de
+  vocabulaire sont rares, mais les défauts qui comptent sont ailleurs : une règle oubliée (période d'acquisition),
+  une fonctionnalité non codée (annulation), des tests qui recodent la règle, un message comme `detail="OK"`.
+- **Des contrôles moins bien notés que le Gardien.** Les contrôles en code de l'archi 1 sont fiables sur ce qu'ils
+  regardent (identifiants, citations, littéraux, conflits), mais ils regardent moins de choses que le juge
+  sémantique de l'archi 0 : ils ne voient pas qu'une exigence citée n'est pas réalisée.
+- **`clarify` reste inégal.** Il a trouvé le document manquant du cas 1 et la question de l'annulation du cas 3,
+  mais pas les pièges de dates et de données du cas 2, ni les créneaux bout à bout du cas 3 ; ses questions se
+  recoupent souvent, et `same_question` ne fusionne pas les doublons.
+
+**Pistes, par ordre d'impact attendu.** (1) Contrôler que chaque exigence fonctionnelle a au moins un **test qui
+appelle le code** et qui reprend les données de son scénario ; (2) rendre le contrôle des messages strict pour
+`print`, `exit` et les exceptions (chapitre 14.1) ; (3) fusionner les questions qui portent sur les mêmes sources ;
+(4) pour garder le coût bas, n'envoyer à `plan` et `tasks` que les faits cités par la spec plutôt que tout le
+registre.
